@@ -11,6 +11,24 @@ export type Result = { headline: string; summary: string; metrics: Metric[]; fin
 export type Parameters = Record<string, InputValue>
 
 export type Role = 'operator' | 'reviewer' | 'reader'
-export type Snapshot = { id: string; at: string; scenario: string; parameters: Parameters; inputs: string[]; result: Result }
+export type PickupSlot = { id: string; label: string; householdLimit: number; bagLimit: number }
+export type PickupHousehold = { id: string; name: string; crop: string; member: string; bags: number; demand: number }
+export type SnapshotHousehold = PickupHousehold
+export type Snapshot = { id: string; at: string; scenario: string; parameters: Parameters; inputs: string[]; result: Result; households?: SnapshotHousehold[] }
 export type Handoff = { runId: string; at: string; note: string }
-export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; role: Role }
+export type PickupStatus = 'tentative' | 'confirmed' | 'picked' | 'cancelled'
+export type PickupAppointment = { householdId: string; slotId: string; status: PickupStatus; at: string; pickedAt?: string; filled?: boolean }
+export type PickupPlan = {
+  runId: string
+  createdAt: string
+  updatedAt: string
+  slots: PickupSlot[]
+  households: PickupHousehold[]
+  availability: Record<string, string[]>
+  appointments: PickupAppointment[]
+  queueOrder: string[]
+  pendingFills: string[]
+}
+export type PickupResult = { error: string; note: string }
+
+export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; plans: PickupPlan[]; role: Role }

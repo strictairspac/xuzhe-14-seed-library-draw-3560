@@ -27,3 +27,16 @@
 .scenario { display: grid; gap: 2px; text-align: left; padding: 9px 11px; border: 1px solid var(--line); color: var(--fg); background: var(--panel); }
 .scenario[aria-pressed=true] { background: var(--panel-strong); border-color: var(--accent); }
 .scenario small { font-size: 12px; }
+
+.pickup-board { margin-top: 20px; }
+.pickup-table th, .pickup-table td { padding-inline: 10px; }
+.pickup-table th small { display: block; font-weight: 400; }
+.pickup-title { justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
+.pickup-title > h2 { margin-bottom: 0; }
+.pickup-sub { margin: 22px 0 8px; }
+.pickup-metrics { margin-top: 0; }
+.pickup-metrics .metric strong { font-size: clamp(17px,1.6vw,24px); }
+.pickup-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.table-scroll td input[type=number] { width: 84px; }
+.pickup-queue { margin-top: 6px; }
+.pickup-pending { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }

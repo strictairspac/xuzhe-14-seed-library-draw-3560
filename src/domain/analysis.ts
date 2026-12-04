@@ -1,14 +1,17 @@
-import type { Item, Parameters, Result } from '../core/types'
+import type { Item, Parameters, PickupHousehold, Result } from '../core/types'
 
 const whole = (value: string | number | undefined, min = 0, max = 100) => Math.min(max, Math.max(min, Math.floor(Number(value) || 0)))
 const cropOf = (item: Item) => String(item.values.crop ?? '').trim()
 
-export function evaluate(items: Item[], parameters: Parameters): Result {
-  const crops = new Map<string, {supply: number; applications: Item[]}>()
+type Applicant = { item: Item; demand: number; given: number; group: number; rotation: number }
+type CropBucket = { supply: number; applications: Item[] }
+
+function analyse(items: Item[], parameters: Parameters) {
+  const crops = new Map<string, CropBucket>()
   for (const item of items) {
     const crop = cropOf(item)
     if (!crop) continue
-    const bucket = crops.get(crop) ?? {supply: 0, applications: []}
+    const bucket = crops.get(crop) ?? { supply: 0, applications: [] }
     if (item.values.kind === '种袋批次') bucket.supply += whole(item.values.packs)
     if (item.values.kind === '申领') bucket.applications.push(item)
     crops.set(crop, bucket)
@@ -19,7 +22,7 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
     const reserve = Math.min(bucket.supply, requestedReserve)
     const available = bucket.supply - reserve
     let remaining = available
-    const applicants = bucket.applications.map(item => ({
+    const applicants: Applicant[] = bucket.applications.map(item => ({
       item,
       demand: whole(item.values.packs),
       given: 0,
@@ -33,9 +36,14 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
         remaining -= 1
       }
     }
-    return {crop, applicants, supply: bucket.supply, reserve, needsReserve: reserve < requestedReserve, given: available - remaining}
+    return { crop, applicants, supply: bucket.supply, reserve, needsReserve: reserve < requestedReserve, given: available - remaining }
   })
   const applicants = perCrop.flatMap(entry => entry.applicants)
+  return { perCrop, applicants, requestedReserve }
+}
+
+export function evaluate(items: Item[], parameters: Parameters): Result {
+  const { perCrop, applicants, requestedReserve } = analyse(items, parameters)
   const assigned = perCrop.reduce((sum, entry) => sum + entry.given, 0)
   const reserved = perCrop.reduce((sum, entry) => sum + entry.reserve, 0)
   const underserved = applicants.filter(entry => entry.given < entry.demand).length
@@ -57,4 +65,26 @@ export function evaluate(items: Item[], parameters: Parameters): Result {
     }))),
     plot: {title: '品种分袋和实存种袋', unit: '袋', variant: 'bars', marks: perCrop.map(entry => ({label: entry.crop, value: entry.given, limit: entry.supply, group: `留种 ${entry.reserve} 袋`}))},
   }
+}
+
+/** Per-household bag allocations in registration order, used by pickup scheduling. */
+export function householdAllocations(items: Item[], parameters: Parameters): PickupHousehold[] {
+  const { perCrop } = analyse(items, parameters)
+  const byId = new Map<string, PickupHousehold>()
+  for (const entry of perCrop) {
+    for (const applicant of entry.applicants) {
+      byId.set(applicant.item.id, {
+        id: applicant.item.id,
+        name: applicant.item.name,
+        crop: entry.crop,
+        member: String(applicant.item.values.member ?? ''),
+        bags: applicant.given,
+        demand: applicant.demand,
+      })
+    }
+  }
+  return items
+    .filter(item => item.values.kind === '申领')
+    .map(item => byId.get(item.id))
+    .filter((entry): entry is PickupHousehold => Boolean(entry && entry.bags > 0))
 }

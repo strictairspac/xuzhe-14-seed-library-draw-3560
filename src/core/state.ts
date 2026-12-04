@@ -1,12 +1,13 @@
 import { fields, seedRecords } from '../domain/records'
 import { controls } from '../domain/controls'
+import { createPlan } from '../domain/pickup'
 import { readState, writeState } from './storage'
 import { createSnapshot } from './snapshots'
 import { validateFields } from './validation'
-import type { Item, Parameters, Role, State } from './types'
+import type { Item, Parameters, PickupPlan, Role, State } from './types'
 
 export function createWorkspace() {
-  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator' }
+  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], plans: [], role: 'operator' }
   const observers = new Set<() => void>()
 
   function commit(next: State) {
@@ -58,6 +59,21 @@ export function createWorkspace() {
       if (current.handoffs.some(handoff => handoff.runId === runId)) return '这份记录已签发。'
       const handoffs = [{ runId, at: new Date().toISOString(), note: note.trim() }, ...current.handoffs]
       return commit({ ...current, handoffs })
+    },
+    createPlan(runId: string) {
+      if (current.role === 'reader') return '访客仅可查看已有结论。'
+      const run = current.runs.find(row => row.id === runId)
+      if (!run) return '这份演算记录已经不存在。'
+      if (!run.households?.length) return '这份演算没有可分袋的住户。'
+      if (current.plans.some(plan => plan.runId === runId)) return '这份演算已有分袋单。'
+      const plan = createPlan(runId, structuredClone(run.households))
+      return commit({ ...current, plans: [plan, ...current.plans] })
+    },
+    savePlan(plan: PickupPlan) {
+      if (current.role === 'reader') return '访客仅可查看已有结论。'
+      if (!current.plans.some(row => row.runId === plan.runId)) return '这份分袋单已经不存在。'
+      const plans = current.plans.map(row => row.runId === plan.runId ? plan : row)
+      return commit({ ...current, plans })
     },
   }
 }

@@ -1,4 +1,4 @@
-import { evaluate } from '../domain/analysis'
+import { evaluate, householdAllocations } from '../domain/analysis'
 import type { Item, Parameters, Snapshot } from './types'
 
 export function createSnapshot(items: Item[], values: Parameters, scenario: string): Snapshot {
@@ -8,6 +8,7 @@ export function createSnapshot(items: Item[], values: Parameters, scenario: stri
     id: crypto.randomUUID(),
     at: new Date().toISOString(),
     scenario, parameters, inputs,
-    result: evaluate(items, parameters)
+    result: evaluate(items, parameters),
+    households: householdAllocations(items, parameters),
   }
 }
